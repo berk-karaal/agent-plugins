@@ -1,0 +1,31 @@
+filters:
+  and:
+    - file.inFolder(this.file.folder)
+    - file.path != this.file.path
+views:
+  - type: table
+    name: Workstreams
+    filters:
+      and:
+        - file.folder.endsWith("/workstreams")
+    order:
+      - file.name
+      - status
+      - next
+      - session
+      - updated
+    sort:
+      - property: updated
+        direction: DESC
+  - type: table
+    name: Notes
+    filters:
+      and:
+        - file.folder.endsWith("/notes")
+    order:
+      - file.name
+      - workstream
+      - file.mtime
+    sort:
+      - property: file.mtime
+        direction: DESC

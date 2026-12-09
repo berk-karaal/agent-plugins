@@ -1,0 +1,19 @@
+filters:
+  and:
+    - file.inFolder("tasks")
+    - file.mtime >= today()
+formulas:
+  task_id: file.path.split("/")[1]
+views:
+  - type: table
+    name: Files changed today
+    groupBy:
+      property: formula.task_id
+      direction: ASC
+    order:
+      - file.name
+      - file.folder
+      - file.mtime
+    sort:
+      - property: file.mtime
+        direction: DESC

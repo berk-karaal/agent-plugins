@@ -1,0 +1,42 @@
+filters:
+  and:
+    - file.inFolder("tasks")
+formulas:
+  link: file.asLink(title)
+  task_id: file.path.split("/")[1]
+views:
+  - type: table
+    name: Blocked or going cold
+    filters:
+      and:
+        - file.name == "task"
+        - or:
+            - status == "blocked"
+            - and:
+                - status == "in-progress"
+                - date(updated) < now() - "7d"
+    order:
+      - formula.link
+      - project
+      - status
+      - issue
+      - updated
+    sort:
+      - property: updated
+        direction: ASC
+  - type: table
+    name: Stale workstreams
+    filters:
+      and:
+        - file.folder.endsWith("/workstreams")
+        - status == "active"
+        - date(updated) < now() - "1d"
+    order:
+      - formula.task_id
+      - formula.link
+      - session
+      - next
+      - updated
+    sort:
+      - property: updated
+        direction: ASC

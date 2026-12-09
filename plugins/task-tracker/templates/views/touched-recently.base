@@ -1,0 +1,35 @@
+filters:
+  and:
+    - file.inFolder("tasks")
+    - file.name == "task"
+formulas:
+  task: file.asLink(title)
+views:
+  - type: table
+    name: Today
+    filters:
+      and:
+        - date(updated) >= today()
+    order:
+      - formula.task
+      - project
+      - status
+      - issue
+      - updated
+    sort:
+      - property: updated
+        direction: DESC
+  - type: table
+    name: This week
+    filters:
+      and:
+        - date(updated) > now() - "7d"
+    order:
+      - formula.task
+      - project
+      - status
+      - issue
+      - updated
+    sort:
+      - property: updated
+        direction: DESC

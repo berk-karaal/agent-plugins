@@ -1,0 +1,40 @@
+filters:
+  and:
+    - file.inFolder("tasks")
+    - file.folder.endsWith("/workstreams")
+formulas:
+  workstream: file.asLink(title)
+  task_id: file.path.split("/")[1]
+views:
+  - type: table
+    name: Next actions
+    filters:
+      or:
+        - status == "active"
+        - status == "paused"
+    groupBy:
+      property: formula.task_id
+      direction: ASC
+    order:
+      - formula.workstream
+      - status
+      - next
+      - area
+      - updated
+    sort:
+      - property: updated
+        direction: DESC
+  - type: table
+    name: Active workstreams
+    filters:
+      and:
+        - status == "active"
+    order:
+      - formula.task_id
+      - formula.workstream
+      - area
+      - session
+      - updated
+    sort:
+      - property: updated
+        direction: DESC

@@ -6,7 +6,7 @@
     {
       "name": "task-tracker",
       "source": "./plugins/task-tracker",
-      "description": "Local-only persistent task tracking: .tasks/ docs + /task-tracker:* commands"
+      "description": "Persistent task tracking in an Obsidian-compatible vault, with parallel workstreams + /task-tracker:* commands"
     },
     {
       "name": "notification",

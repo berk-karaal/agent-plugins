@@ -1,0 +1,25 @@
+filters:
+  and:
+    - file.inFolder("tasks")
+    - file.name == "task"
+formulas:
+  task: file.asLink(title)
+views:
+  - type: kanban
+    name: Board
+    filters:
+      or:
+        - status != "done"
+        - date(updated) > now() - "14d"
+    groupBy:
+      property: status
+      direction: ASC
+    order:
+      - formula.task
+      - project
+      - tags
+      - issue
+      - updated
+    sort:
+      - property: updated
+        direction: DESC

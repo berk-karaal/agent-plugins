@@ -1,0 +1,37 @@
+filters:
+  and:
+    - file.inFolder("tasks")
+    - file.name == "task"
+formulas:
+  task: file.asLink(title)
+views:
+  - type: table
+    name: Open by project
+    filters:
+      and:
+        - status != "done"
+    groupBy:
+      property: project
+      direction: ASC
+    order:
+      - formula.task
+      - status
+      - tags
+      - issue
+      - updated
+    sort:
+      - property: updated
+        direction: DESC
+  - type: table
+    name: All tasks
+    order:
+      - formula.task
+      - project
+      - status
+      - tags
+      - issue
+      - created
+      - updated
+    sort:
+      - property: updated
+        direction: DESC

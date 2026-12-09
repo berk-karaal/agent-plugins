@@ -1,5 +1,5 @@
 {
   "name": "task-tracker",
-  "description": "Local-only persistent task tracking via .tasks/ docs and /task-tracker:* commands",
+  "description": "Persistent task tracking in an Obsidian-compatible vault, with parallel workstreams and /task-tracker:* commands",
   "author": { "name": "Berk Karaal" }
 }

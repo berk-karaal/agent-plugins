@@ -271,12 +271,13 @@ Reference: [OpenCode V2 plugin docs](https://opencode.ai/v2/docs/build/plugins).
 
 Write the Claude Code components (`commands/`, `hooks/hooks.json`), then have `index.ts`
 register the same behaviour for OpenCode from the same files. `plugins/task-tracker/index.ts` is
-the reference:
+the reference for commands:
 
 - It reads each `commands/*.md`, strips the frontmatter, and registers it with
-  `ctx.command.transform`. It substitutes `$ARGUMENTS` the way Claude Code does.
-- It mirrors the Claude Code `PostToolUse` hook with `ctx.tool.hook("execute.after", ...)`, which
-  calls the same script under `scripts/`.
+  `ctx.command.transform`. It substitutes `$ARGUMENTS` and `${CLAUDE_SESSION_ID}` the way Claude
+  Code does.
+- Mirror a Claude Code `PostToolUse` hook with `ctx.tool.hook("execute.after", ...)`, calling the
+  same script under `scripts/`.
 
 Keep the Markdown files the single source of truth, so the two clients never drift.
 

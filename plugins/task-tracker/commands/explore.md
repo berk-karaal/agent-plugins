@@ -9,9 +9,11 @@ allowed-tools: Bash, Read, Glob, Grep, Write, Edit, AskUserQuestion, Agent, WebF
 Understand the task, the project and the options before any implementation, together with the
 user, so they get in sync and can steer. Follow the `task-tracking` skill conventions.
 
+This session's id: `${CLAUDE_SESSION_ID}`.
+
 ## Ground rules
 
-- **Explore only.** Change nothing outside `.tasks/<id>/`: no code, config, installs or commits,
+- **Explore only.** Change nothing outside `<vault>/tasks/<id>/`: no code, config, installs or commits,
   until the user approves an approach after this command.
 - **Read wherever it helps.** The project is the home base, not a fence: follow the task into
   other projects, knowledge-base hubs and documents whenever they add context, and list what
@@ -24,10 +26,11 @@ user, so they get in sync and can steer. Follow the `task-tracking` skill conven
 
 ## Steps
 
-1. **Resolve the task.** `$ARGUMENTS` if given; else the active task; else show
-   `.tasks/INDEX.md` and ask. A dangling link (`[ -L ]` true, `[ -d ]` false) is a hard stop:
-   report it and suggest `/task-tracker:unlink <id>`. Read `task.md`, `progress.md` and the
-   existing notes; an earlier exploration is the starting point, not something to redo.
+1. **Resolve the task.** Find the vault with the skill's snippet (no config is a hard stop).
+   `$ARGUMENTS` if given; else the active task; else list the open tasks as `/task-tracker:list`
+   does and ask. Read `task.md`, `progress.md`, the workstreams and the existing notes; an
+   earlier exploration is the starting point, not something to redo. Claim a workstream by the
+   skill's rule (an existing `exploration` one, or a new one) before writing the note.
 
 2. **Load personal instructions.** Find every `TASK_EXPLORE.md` from the project up to `/`:
 
@@ -75,9 +78,13 @@ user, so they get in sync and can steer. Follow the `task-tracking` skill conven
    then go back and forth as long as it helps: answers may raise new questions or call for more
    research. Continue until the user picks an approach or defers the choice.
 
-9. **The note** is `.tasks/<id>/notes/<date '+%Y-%m-%d-%H-%M'>-exploration.md`:
+9. **The note** is `<vault>/tasks/<id>/notes/<date '+%Y-%m-%d-%H-%M'>-exploration.md`:
 
    ```markdown
+   ---
+   workstream: <this session's workstream slug>
+   ---
+
    # Exploration — <task-id>
 
    <date '+%Y-%m-%d %H:%M'> · commit <git rev-parse --short HEAD> on <branch>
@@ -95,12 +102,12 @@ user, so they get in sync and can steer. Follow the `task-tracking` skill conven
    ## Sources outside the project
    ```
 
-   When done, update `task.md` (and its `## Changelog`) if the scope or acceptance criteria
-   sharpened, add the milestone `- <timestamp> — Exploration done (→ notes/<file>).` to
-   `progress.md` with a fresh **Next action**, and bump `INDEX.md`.
+   Add its gist line to the workstream's `## Notes` (skill's note rules). When done, update
+   `task.md` (and its `## Changelog`) if the scope or acceptance criteria
+   sharpened, add the milestone `- <timestamp> — Exploration done ([<note name>](<path>)).` to
+   `progress.md` (`notes/<file>`) and to this session's workstream (`../notes/<file>`) with a fresh `next`, and bump the
+   `updated` frontmatter of both.
 
 10. **Summarize** for the user: the task in two lines, the key findings, the chosen approach and
     why, risks, open questions, the next step, and the note's path. Then stop; implement only
     when the user says so.
-
-Never `git add` or commit `.tasks/`.

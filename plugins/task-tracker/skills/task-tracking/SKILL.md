@@ -1,171 +1,224 @@
 ---
 name: task-tracking
-description: Conventions and auto-maintenance for local-only persistent task docs under .tasks/. Use while working any tracked task to keep progress.md, notes/, and INDEX.md fresh as work proceeds, so the task survives context resets and fresh sessions.
-when_to_use: When a task is being tracked under .tasks/, when the user mentions task progress / task docs / resuming a task, after /task-tracker:init or /task-tracker:summary has set an active task, or before doing substantial work that should be recoverable in a later session.
+description: Conventions and auto-maintenance for persistent task docs kept in a task-tracker vault (Obsidian-compatible, found via .berk-task-tracker.yaml). Use while working any tracked task to keep its workstream, progress.md, notes/ and frontmatter fresh, so the task survives context resets and parallel sessions.
+when_to_use: When a task is tracked in a task-tracker vault, when the user mentions task progress / task docs / resuming a task, after /task-tracker:init, /task-tracker:summary or /task-tracker:explore has set an active task, or before doing substantial work that should be recoverable in a later session.
 ---
 
 # Task Tracking
 
-Local-only, persistent task documentation under `.tasks/`. Keeps long-running work
-recoverable across sessions and context resets. Follow these conventions whenever a
-tracked task is active.
+Persistent task docs in a **vault**: a plain folder of markdown that Obsidian can open. A task is
+addressed by its id from any directory. Several sessions may work on one task at the same time,
+each in its own **workstream**. Follow these conventions whenever a tracked task is active.
 
-## Where docs live
+This session's id: `${CLAUDE_SESSION_ID}`. If that still reads as a `${...}` placeholder, use the id
+a task-tracker command printed earlier in this session, else `unknown`.
 
-`.tasks/` at the repo root, **git-ignored** (never committed, never pushed):
+## Finding the vault
 
-```
-.tasks/
-├─ INDEX.md          # cross-task table
-└─ <task-id>/
-   ├─ task.md        # definition (living — evolves as the task takes shape)
-   ├─ progress.md    # thin dated timeline (living)
-   └─ notes/
-      └─ YYYY-MM-DD-HH-mm-<slug>.md   # detail
-```
-
-`<task-id>` = ticket key + slug when a key exists (`PROJ-1234-add-auth`), else a kebab
-slug (`blog-redesign`).
-
-## Linked (remote) tasks
-
-`.tasks/<task-id>` may be a **symlink** to a task folder living outside this project (created
-by `/task-tracker:link`, removed by `/task-tracker:unlink`). Everything in this skill applies
-unchanged, because the address is the same either way: `.tasks/<task-id>/progress.md`,
-`.tasks/<task-id>/notes/`, `qmd query "..." -c <task-id>`.
-
-Detect it from the filesystem — there is no state file:
+The vault comes from the first `.berk-task-tracker.yaml` found walking up from the current
+directory to `/`:
 
 ```bash
-[ -L ".tasks/<task-id>" ]                    # linked?
-REMOTE=$(cd ".tasks/<task-id>" && pwd -P)    # where it really lives
-[ -f "$REMOTE/../INDEX.md" ]                 # belongs to another tasks root?
+d="$PWD"; while [ ! -f "$d/.berk-task-tracker.yaml" ] && [ "$d" != / ]; do d=$(dirname "$d"); done
+if [ -f "$d/.berk-task-tracker.yaml" ]; then
+  # shortcut: reads a flat `vault: <path>` line only; switch to a YAML parser if config nests
+  V=$(sed -n 's/^vault:[[:space:]]*//p' "$d/.berk-task-tracker.yaml" | sed 's/[[:space:]]*#.*//; s/^["'\'']//; s/["'\'']$//')
+  V="${V/#\~/$HOME}"; case "$V" in /*) ;; *) V="$d/${V#./}" ;; esac
+  echo "config: $d/.berk-task-tracker.yaml"; echo "vault: $V"
+else
+  echo "NO_CONFIG"
+fi
 ```
 
-Resolve with `pwd -P` before looking at `..`: `cd .tasks/<task-id>/..` follows the *logical*
-path and lands in the local `.tasks/`, so it silently reads this project's INDEX instead of
-the origin's.
+- **No config is a hard stop.** Tell the user to create `.berk-task-tracker.yaml` in a folder above
+  their projects (or `~/`), with at least `vault: <path>` (absolute, `~/…`, or relative to the
+  config file's folder). Write nothing.
+- Missing `vault:` key: same hard stop. Vault folder missing: `init` creates it; other commands
+  stop and say so.
+- Resolve once, then use absolute paths `<vault>/tasks/<task-id>/…` for every read and write.
+- Read the rest of the config file yourself. Known keys:
+  - `vault` — required.
+  - `projects` — optional list of allowed `project` values (see Frontmatter).
 
-- **INDEX authority.** When `$REMOTE/../INDEX.md` exists it owns this task's `status` and
-  `last-updated`; the local `.tasks/INDEX.md` row is a mirror refreshed from it, and its
-  `Source` column holds the remote absolute path. With no origin INDEX, the local row is the
-  only record.
-- **Always address a linked task through `.tasks/<task-id>/`, never its resolved remote
-  path.** The qmd re-index hook only fires for paths containing `/.tasks/`; writing by the
-  resolved path leaves the search index stale until the next write under `.tasks/`.
-- **Unlinking removes the symlink only** (`rm .tasks/<task-id>`), plus the local INDEX row
-  and the qmd collection. Never delete anything inside the remote folder, never use a
-  recursive delete on the link.
-- A dangling link (`[ -L ]` true, `[ -d ]` false) is a hard stop for every command: report it
-  and suggest `/task-tracker:unlink <task-id>`; change nothing.
+## Vault layout
 
-**Known limitations.** Two projects linking the same task keep independent qmd indexes (both
-work; each re-indexes on its own writes). Two sessions writing the same remote task at the
-same time can clobber each other — there is no locking.
+```
+<vault>/
+├─ views/*.base                         # Obsidian views, copied from the plugin by init
+├─ .qmd/                                 # optional qmd search index
+└─ tasks/<task-id>/
+   ├─ task.md                            # frontmatter + definition
+   ├─ progress.md                        # 1-line description + task-level milestone log
+   ├─ workstreams/<slug>.md              # one per line of work, owned by one session at a time
+   └─ notes/YYYY-MM-DD-HH-MM-<slug>.md   # detail, shared by all workstreams
+```
+
+`<task-id>` = ticket key + slug when a key exists (`PROJ-1234-add-auth`), else a kebab slug
+(`blog-redesign`).
 
 ## Timestamps — always from `date`, never guessed
 
-- In-doc timestamps + `INDEX.md` `last-updated`: `date '+%Y-%m-%d %H:%M'` → `2026-06-21 14:30`
-- `notes/` filenames: `date '+%Y-%m-%d-%H-%M'` → `2026-06-21-14-30-summary.md`
-  (minute precision so multiple notes in the same hour stay ordered)
+- Frontmatter (`created`, `updated`): `date '+%Y-%m-%dT%H:%M'` → `2026-06-21T14:30` (ISO, so
+  Obsidian reads it as a date).
+- Log lines and note headers: `date '+%Y-%m-%d %H:%M'` → `2026-06-21 14:30`.
+- `notes/` filenames: `date '+%Y-%m-%d-%H-%M'` → `2026-06-21-14-30-summary.md`.
+
+## Workstreams — parallel sessions
+
+A workstream is one line of work inside a task, e.g. "API coverage" or "CI gating". Each session
+works in exactly one workstream at a time; its file holds that line's status, next action and log.
+Parallel sessions never edit the same status line, and each can read the others' files to know
+what is going on.
+
+- **Claim before working.** As soon as the user says what this session will work on (after
+  `summary`, `init`, `explore`, or a plain request on a tracked task), create
+  `workstreams/<slug>.md` from the skeleton, or take over an existing one by setting its
+  `session:` to this session's id, `status: active`, and a fresh `updated`. Do it before changing
+  any code.
+- **Load its history on claim.** When you take an existing workstream, read its file, then the
+  notes in its `## Notes` list: the newest three in full, older ones by their one-line gist,
+  opening any whose gist bears on the next action. That is this line of work's prior progress
+  and findings.
+- **Taking over** a workstream owned by another session is normal (that session ended, or the
+  user moved the work here). If the other session's `updated` is within the last 24h, ask the user
+  first: it may still be running.
+- **Check-in before touching an area.** Before changing files in a repo, path or service for this
+  task, read the other workstreams' frontmatter. If one is `status: active`, owned by another
+  session, `updated` within the last 24h, and its `area` overlaps what you are about to touch,
+  stop and ask the user before going on. Otherwise go ahead. There are no locks.
+- **Keep `area` honest.** List the repos, paths and topics this workstream touches; extend it when
+  the work spreads.
+- **Read others when it helps.** Their workstream files and notes are shared knowledge, but read
+  another workstream's notes in full only when they bear on yours; their `## Notes` gists say
+  which.
+- **Close it.** When the line of work ends, set `status: done` (or `paused`) and say so in its log.
+- Every task has at least one workstream; `init` creates the first.
 
 ## File roles
 
-**task.md** — the definition. Goal, why, scope (in/out), acceptance criteria,
-constraints, links. Written at init, but **not locked**: tasks often start without solid
-grounding and sharpen during the work. When scope or direction genuinely changes,
-update the affected sections so task.md always reflects the *current* definition, append
-a dated entry to the `## Changelog` section in the same file (what changed + why), and
-log the change as a milestone bullet in `progress.md`. All three happen together — a
-scope change recorded in only one place is a violation.
+**task.md** — the definition: frontmatter, goal, why, scope (in/out), acceptance criteria,
+constraints, links. Not locked: when scope or direction genuinely changes, update the affected
+sections, append a dated entry to its `## Changelog`, and log the change as a milestone in
+`progress.md`. All three happen together.
 
-**progress.md** — KEPT THIN, **milestone-level only**. A short intro (1-line description +
-**Current status** + **Next action**), then a chronological **milestone** log. Each log item
-is a `YYYY-MM-DD HH:MM` timestamp + one concise line, with a link to a `notes/` file when
-there are details necessary. It is a milestone timeline/index, NOT a running changelog of single operation
-and NOT a content dump. Reading it is how you discover the state of the task and what to do next.
+**progress.md** — the task-level milestone log only: a 1-line description, then dated bullets.
+No status or next-action lines here; those live in workstreams. Task-level milestones:
+- scope or direction change (also update `task.md` + Changelog),
+- a phase completed, or a decision locked that affects the whole task,
+- a workstream started or finished (one bullet, linking the workstream file),
+- the task done.
 
-The intro stays small: **1 line of description, one Current status line, one Next action
-line.** If it starts growing into stacked banners or multi-line status, that is a smell — the
-detail belongs in `notes/`, not the intro.
+**workstreams/<slug>.md** — status, next action, milestone log, and the list of every note this
+workstream wrote (`## Notes`), for one line of work.
+Workstream milestones: a meaningful step started/completed/waiting on someone, a PR opened/merged/
+closed, a blocker hit or cleared, a decision locked. On a milestone: append one concise dated
+bullet, link the relevant note, refresh **Current status** and the `next` frontmatter, bump
+`updated`.
 
-**notes/<YYYY-MM-DD-HH-MM>-<summary>.md** — where detail lives: findings, milestone write-ups, data,
-`file:line` references, dead ends. Real work done that should be recoverable in a later session goes here.
-Keep it granular, but do not let it bloat.
+**notes/<YYYY-MM-DD-HH-MM>-<slug>.md** — where detail lives: findings, write-ups, data,
+`file:line` references, dead ends. One folder shared by all workstreams. Write notes freely, and
+for every note:
+- start it with `workstream: <slug>` frontmatter (skeleton below);
+- never overwrite: if the path already exists (another session wrote it the same minute), pick
+  another slug;
+- add one line to this workstream's `## Notes` (create the heading if missing), as a markdown link
+  so Obsidian can open it: `- <YYYY-MM-DD HH:MM> — [<one-line gist>](../notes/<file>)`.
+  The gist says what the note found, not just its topic, so a later session can judge it
+  without opening it. Every note, milestone or not, gets a line.
 
-**INDEX.md** — one row per task: id, title, status, last-updated, source (`local`, or the
-remote absolute path for a linked task). Status vocabulary:
-`active` / `in-progress` / `paused` / `blocked` / `done`.
+**Do NOT log a milestone for:** routine note/doc edits, intermediate findings, small or reversible
+decisions, or "context is filling up." Those go to `notes/` only. Fold micro-steps into the next
+milestone bullet.
 
-## Auto-maintenance (while a tracked task is active)
+## Links between docs
 
-Keep `notes/` fresh continuously, but keep `progress.md` **milestone-level**. Writing a note
-or editing a doc does NOT by itself earn a `progress.md` bullet — decouple the two.
+Every reference to another file in the task is a markdown link, so Obsidian (and editors) can
+open it; never a bare path. The link text is the target's filename without `.md` (in a
+workstream's `## Notes`, the note's gist instead). Paths are relative to the file the link is
+written in:
 
-- **`notes/` — update freely.** As work proceeds, capture findings, data, `file:line`
-  refs, decisions-in-flight, and dead ends in `notes/<date>-<slug>.md`. This is where the
-  granular record lives.
-- **`progress.md` — append ONLY on a milestone.** A milestone is one of:
-  - a phase / meaningful step started, completed, waiting for review from other parties etc.
-  - a PR is opened, merged, or closed,
-  - a **scope or direction change** (approach abandoned/replaced/shifted, scope grew or
-    shrank) — also update `task.md` and its `## Changelog` (see File roles),
-  - a **blocker** hit or cleared,
-  - a decision **LOCKED** (finalized — not every candidate or reversible decision),
-  - the task **done**.
-    On a milestone: append ONE concise dated bullet, link the relevant `notes/` file, and
-    refresh the intro's **Current status** / **Next action**.
-    (The initial `- <timestamp> — Task created.` bullet written at init is the one bootstrap
-    entry that predates any milestone — expected, not a violation.)
-- **Do NOT append a progress bullet for:** routine note/doc edits, intermediate findings,
-  small or reversible decisions, minor scope tweaks, or "context is filling up." Those go
-  to `notes/` only. If several micro-steps happened, fold them into the next milestone
-  bullet rather than logging each.
-- Keep `INDEX.md` `status` / `last-updated` current for the task.
-- Never inline large content into `progress.md`; it stays a thin milestone timeline.
+| Written in | Note | Workstream |
+|---|---|---|
+| `progress.md`, `task.md` | `[<name>](notes/<name>.md)` | `[<slug>](workstreams/<slug>.md)` |
+| `workstreams/<slug>.md` | `[<name>](../notes/<name>.md)` | `[<slug>](<slug>.md)` |
+| `notes/<file>` | `[<name>](<name>.md)` | `[<slug>](../workstreams/<slug>.md)` |
 
-## Finding information in a tracked task
+A milestone bullet ends with its link:
+`- 2026-06-21 14:30 — Mapped the auth flow ([2026-06-21-14-30-auth-flow](../notes/2026-06-21-14-30-auth-flow.md)).`
 
-When you need to re-find information, findings, or decisions from earlier in the task
-(especially past sessions), search in this order:
+## Frontmatter
 
-1. **`progress.md` first** — the intro + milestone log is the map; follow its links
-   into `notes/`.
-2. **qmd, if installed** (`command -v qmd`) and `.tasks/.qmd/` exists — preferred over
-   manually scanning `notes/`:
+`task.md`:
+
+- `status`: `in-progress` / `paused` / `blocked` / `done`.
+- `updated`: bump whenever you write any of the task's docs (once per batch of writes is enough).
+- `project` — exactly one value, the grouping key in Obsidian:
+  - with `projects` in the config: one of those, or `other`;
+  - with a ticket/issue: the issue's repository, mapped to the closest listed project (or used
+    as is when the config has no `projects`);
+  - nothing fits: `other`.
+- `tags` — several values: repos touched and topics. Obsidian tag rules: lowercase, no spaces,
+  only letters, digits, `-`, `_`, `/`, at least one non-digit. Add tags as the work spreads.
+- `aliases` — `[<title>]`, so Obsidian's quick switcher finds the task by title.
+- `issue` — the ticket URL when the task comes from one (Obsidian renders it as a link), else
+  empty.
+- **Reuse before inventing.** Before writing `project` or `tags`, list the values already used:
+  ```bash
+  awk 'FNR==1{n=0} /^---$/{n++; next} n==1 && /^(project|tags):/' "<vault>"/tasks/*/task.md | sort | uniq -c | sort -rn
+  ```
+  Pick an existing value when it fits; add a new one only when none does (no `api` next to
+  `api-server`).
+
+Workstream: `status` (`active` / `paused` / `done`), `session`, `area`, `next` (the very next
+concrete step, kept current: Obsidian's Next actions view lists it across all tasks), `updated`.
+
+## Finding information in a task
+
+1. **`progress.md` and the workstreams first** — they are the map; follow their links into
+   `notes/`.
+2. **qmd, if installed** (`command -v qmd`) — preferred over scanning `notes/` by hand. The index
+   is refreshed when you read, not by a hook:
    ```bash
-   cd .tasks && qmd query "<what you are looking for>" -c <task-id>
+   cd "<vault>"
+   [ -d .qmd ] || qmd init
+   qmd collection add "tasks/<task-id>" --name "<task-id>" 2>/dev/null || true
+   qmd update                                     # fast, incremental keyword index
+   (nohup qmd embed >>.qmd/embed.log 2>&1 &)      # vectors in the background; never wait
+   qmd query "<what you are looking for>" -c "<task-id>"
    ```
-   If models/embeddings are not ready yet (query errors or returns nothing after a
-   fresh init), fall back to keyword search: `qmd search "<terms>" -c <task-id>`.
-   If the active task has no collection yet (pre-qmd task), add it lazily:
-   `cd .tasks && qmd collection add <task-id> --name <task-id>` and use `qmd search`
-   until the background embed lands.
-3. **Hits are locators, not answers.** When a result looks related, Read the whole
-   note file it points to (`.tasks/<task-id>/<relpath from the qmd:// URI>`) before
-   using its content. Never answer from snippets alone.
+   If `qmd query` errors or returns nothing (vectors not ready yet), use
+   `qmd search "<terms>" -c "<task-id>"`.
+3. **Hits are locators, not answers.** Read the whole note file a hit points to before using it.
 4. **No qmd?** Scan `notes/` directly (filenames are dated + slugged; grep content).
-
-Index freshness is handled for you: a plugin hook re-indexes in the background
-(~30–60s after writes). Never run `qmd update`/`qmd embed` in the foreground to
-"make sure"; at most, note that a just-written file may not be indexed yet — it is
-still in your context anyway.
 
 ## Hard rules
 
 - Timestamps come from the real `date` command. Never invent them.
-- Never let `progress.md` bloat — detail belongs in `notes/`.
-- Never `git add` / commit / push `.tasks/`. It is local-only by design.
-- Address linked tasks through `.tasks/<task-id>/`, never their resolved remote path.
-- `/task-tracker:unlink` deletes the symlink only — never anything inside a remote task
-  folder, and never with a recursive delete.
+- Never let `progress.md` or a workstream bloat — detail belongs in `notes/`.
+- Never edit another session's active workstream file except to take it over as above.
+- Never write a task path guessed from the current directory: always `<vault>/tasks/<task-id>/`.
 
 ## Canonical file skeletons
 
 ### task.md
 
 ```markdown
+---
+id: <task-id>
+title: "<Task title>"
+aliases: ["<Task title>"]
+status: in-progress
+project: <project>
+tags: [<tag>, <tag>]
+issue: <ticket URL, or empty>
+created: <YYYY-MM-DDTHH:MM>
+updated: <YYYY-MM-DDTHH:MM>
+---
+
 # <Task title> (<task-id>)
+
+![[task-dashboard.base#Workstreams]]
+![[task-dashboard.base#Notes]]
 
 ## Goal
 
@@ -190,7 +243,7 @@ still in your context anyway.
 
 ## Links
 
-- <Jira / PR / doc, or "none">
+- <ticket / PR / doc, or "none">
 
 ## Changelog
 
@@ -204,21 +257,53 @@ still in your context anyway.
 
 <1-line task description>
 
-**Current status:** <status>
-**Next action:** <the very next concrete step>
-
 ## Log
 
 - <YYYY-MM-DD HH:MM> — Task created.
 ```
 
-### INDEX.md
+### workstreams/<slug>.md
 
 ```markdown
-# Tasks
+---
+task: <task-id>
+title: "<Workstream title>"
+status: active
+session: <session id>
+area: "<repos, paths, topics this workstream touches>"
+next: "<the very next concrete step>"
+updated: <YYYY-MM-DDTHH:MM>
+---
 
-| ID        | Title   | Status      | Last updated       | Source                |
-| --------- | ------- | ----------- | ------------------ | --------------------- |
-| <task-id> | <title> | in-progress | <YYYY-MM-DD HH:MM> | local                 |
-| <linked>  | <title> | in-progress | <YYYY-MM-DD HH:MM> | /abs/path/to/task-dir |
+# <Workstream title>
+
+**Current status:** <status>
+
+## Log
+
+- <YYYY-MM-DD HH:MM> — Started.
+
+## Notes
+
+<!-- one line per note this workstream wrote: - <YYYY-MM-DD HH:MM> — [<gist>](../notes/<file>) -->
 ```
+
+### notes/<YYYY-MM-DD-HH-MM>-<slug>.md
+
+```markdown
+---
+workstream: <workstream slug>
+---
+
+# <Title>
+
+<YYYY-MM-DD HH:MM>
+
+<detail>
+```
+
+### Obsidian views
+
+The plugin ships them in `templates/views/*.base`; `init` copies the missing ones into
+`<vault>/views/` and never overwrites one that exists (the user may have customised it). The two
+`![[task-dashboard.base#…]]` lines in `task.md` embed that task's own workstreams and notes.

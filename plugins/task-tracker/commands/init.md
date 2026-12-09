@@ -1,5 +1,5 @@
 ---
-description: Initialize a new tracked task — interview, scaffold .tasks/<id>/ docs, git-exclude it, add an INDEX row
+description: Initialize a new tracked task — interview, scaffold <vault>/tasks/<id>/ with its first workstream
 argument-hint: [task-id-or-ticket-key]
 disable-model-invocation: true
 allowed-tools: Bash, Read, Write, Edit, AskUserQuestion
@@ -7,76 +7,60 @@ allowed-tools: Bash, Read, Write, Edit, AskUserQuestion
 
 # Initialize a new tracked task
 
-Follow the `task-tracking` skill conventions (file roles, thin `progress.md`, `date`
-timestamps, `.tasks/` layout, the canonical skeletons). For the rest of this session,
-treat the task created here as the **active task** and auto-maintain its docs as you work.
+Follow the `task-tracking` skill conventions (vault, file roles, workstreams, frontmatter, `date`
+timestamps, the canonical skeletons). For the rest of this session, treat the task created here as
+the **active task** and auto-maintain its docs as you work.
+
+This session's id: `${CLAUDE_SESSION_ID}`.
 
 ## Steps
 
-1. **Decide the task id** yourself; do not ask the user to confirm it.
+1. **Find the vault** with the skill's snippet. No config is a hard stop: say how to create
+   `.berk-task-tracker.yaml` and write nothing. If the vault folder does not exist yet, create it.
+
+2. **Decide the task id** yourself; do not ask the user to confirm it.
    - If an argument was given (`$ARGUMENTS`), use it as the basis.
    - If the work has a tracker key (e.g. `PROJ-1234`), id = `KEY-short-slug` (e.g. `PROJ-1234-add-auth`).
-   - Otherwise id = a kebab slug of the goal (e.g. `blog-redesign`), formed once step 2 has
+   - Otherwise id = a kebab slug of the goal (e.g. `blog-redesign`), formed once step 3 has
      the goal.
-   - Ask only if nothing gives a basis for an id, or if `.tasks/<id>` already exists (never
+   - Ask only if nothing gives a basis for an id, or if `<vault>/tasks/<id>` already exists (never
      overwrite it).
 
-2. **Gather the definition.** Ask the user for (or read from a pasted ticket): goal, why,
+3. **Gather the definition.** Ask the user for (or read from a pasted ticket): goal, why,
    in-scope, out-of-scope, acceptance criteria, constraints, links. Do not invent — ask
-   for what is missing. Keep it tight.
+   for what is missing. Keep it tight. A ticket's URL goes into the `issue` frontmatter.
 
-3. **Get the timestamp:** run `date '+%Y-%m-%d %H:%M'` and reuse its output below.
+4. **Pick `project` and `tags`** by the skill's Frontmatter rules: read the config's `projects`,
+   list the values already used in the vault, reuse before inventing. Decide them yourself; ask
+   only when nothing gives a basis.
 
-4. **Create the structure:**
+5. **Get the timestamps:** `date '+%Y-%m-%dT%H:%M'` (frontmatter) and `date '+%Y-%m-%d %H:%M'`
+   (log lines).
+
+6. **Create the structure:**
    ```bash
-   mkdir -p .tasks/<task-id>/notes
+   mkdir -p "<vault>/tasks/<task-id>/notes" "<vault>/tasks/<task-id>/workstreams"
    ```
 
-5. **Write `.tasks/<task-id>/task.md`** using the skill's `task.md` skeleton, filled from
-   step 2.
+7. **Write `task.md`** from the skill's skeleton, filled from steps 3–5, `status: in-progress`.
 
-6. **Write `.tasks/<task-id>/progress.md`** using the `progress.md` skeleton: intro with
-   **Current status:** `in-progress` and a concrete **Next action**, then a first log line
+8. **Write `progress.md`** from the skeleton: the 1-line description and
    `- <timestamp> — Task created.`
 
-7. **Ensure `.tasks/` is git-ignored** (local-only — never pushed) through the repository's
-   `info/exclude`, never `.gitignore`, so the repo shows no diff. `--git-path` finds the shared
-   file from any worktree; outside a git repository, skip this step.
-   ```bash
-   if EXCLUDE=$(git rev-parse --git-path info/exclude 2>/dev/null); then
-     mkdir -p "$(dirname "$EXCLUDE")"
-     grep -qxF '.tasks/' "$EXCLUDE" 2>/dev/null || printf '\n# local-only task-tracker docs\n.tasks/\n' >> "$EXCLUDE"
-   fi
-   ```
+9. **Write the first workstream** `workstreams/<slug>.md` from the skeleton, owned by this
+   session. Name it after the first line of work (e.g. `exploration`, or what the user wants done
+   first; `main` when there is nothing more specific). Put the very next step in its `next`.
 
-8. **Update `.tasks/INDEX.md`:** if it is missing, create it from the `INDEX.md` skeleton.
-   Add (or update) the row for this task: id, title, `in-progress`, timestamp, and `Source`
-   = `local`. The table is 5 columns (`ID | Title | Status | Last updated | Source`); if the
-   existing file still has the older 4-column form, migrate it, giving every existing row
-   `Source` = `local`.
+10. **Add the Obsidian views** that are missing, never overwriting one:
+    ```bash
+    mkdir -p "<vault>/views"
+    for f in "${CLAUDE_PLUGIN_ROOT}"/templates/views/*.base; do
+      [ -e "<vault>/views/$(basename "$f")" ] || cp "$f" "<vault>/views/"
+    done
+    ```
 
-9. **qmd index (optional).** Only if the `qmd` CLI is installed (`command -v qmd`); skip
-   this step silently otherwise:
-   ```bash
-   if command -v qmd >/dev/null 2>&1; then
-     cd .tasks
-     [ -d .qmd ] || qmd init
-     qmd collection add <task-id> --name <task-id> 2>/dev/null || true
-     cd ..
-   fi
-   ```
-   Then kick the first index build without blocking:
-   ```bash
-   (cd .tasks && nohup sh -c 'qmd update && qmd embed' >>.qmd/sync.log 2>&1 &)
-   ```
-   Do not wait for it or report its output; search falls
-   back to BM25 until embeddings land.
+11. **Confirm:** the task id, project, tags, the vault path of the task, the first workstream, and
+    that this task is now the active task for the session.
 
-10. **Confirm:** tell the user the task id, the files created, and that `.tasks/` is
-    ignored. Mention whether qmd indexing was set up for this task. State that this task
-    is now the active task for the session.
-
-11. **Offer exploration:** suggest running `/task-tracker:explore` next, to learn the project,
+12. **Offer exploration:** suggest running `/task-tracker:explore` next, to learn the project,
     compare approaches and agree on one before any code.
-
-Never `git add` or commit `.tasks/`.
