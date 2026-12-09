@@ -1,0 +1,35 @@
+filters:
+  and:
+    - file.inFolder("tasks")
+    - file.name == "task"
+    - status == "done"
+formulas:
+  task: file.asLink(title)
+views:
+  - type: table
+    name: Done in the last 30 days
+    filters:
+      and:
+        - date(updated) > now() - "30d"
+    order:
+      - formula.task
+      - project
+      - outcome
+      - issue
+      - updated
+    sort:
+      - property: updated
+        direction: DESC
+  - type: table
+    name: All done
+    groupBy:
+      property: project
+      direction: ASC
+    order:
+      - formula.task
+      - outcome
+      - issue
+      - updated
+    sort:
+      - property: updated
+        direction: DESC

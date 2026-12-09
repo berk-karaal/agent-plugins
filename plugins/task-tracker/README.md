@@ -52,6 +52,7 @@ All commands are namespaced under the plugin, so they never collide with other p
 | `/task-tracker:update [id]` | Flush this session's work into the docs: its workstream, task-level milestones, `notes/`, frontmatter. |
 | `/task-tracker:summary [id]` | **Read-only.** Report where the task stands, list its workstreams and who owns them, prime the agent to resume, and ask which workstream this session takes. |
 | `/task-tracker:list [project-or-tag] [--all]` | List open tasks grouped by project, optionally filtered. |
+| `/task-tracker:finish [id]` | Wrap up: close workstreams, collect PRs (with their state when `gh` is installed) and decisions, check the acceptance criteria, write `notes/<date>-final-summary.md`, set `status: done` and a one-line `outcome`, and print a paste-ready summary. |
 
 While a task is active, the bundled `task-tracking` skill maintains the docs as the agent works.
 
@@ -108,6 +109,7 @@ later reach your vault on the next `init`.
 | `touched-recently.base` | tasks updated today; this week |
 | `needs-attention.base` | blocked tasks and in-progress ones untouched for 7 days; active workstreams untouched for a day |
 | `changed-today.base` | every task file modified today, by task |
+| `done-recently.base` | tasks finished in the last 30 days with their outcome; all done tasks by project |
 | `task-dashboard.base` | embedded in each `task.md`: that task's workstreams and notes |
 
 Obsidian's tag pane and `#tag` search work on the `tags` frontmatter, the quick switcher finds a
@@ -123,6 +125,7 @@ Daily Notes, `![[touched-recently.base#Today]]` in its template shows the day's 
 /task-tracker:update                # flush progress before stopping
 # later, or in parallel, from any directory under the same config:
 /task-tracker:summary PROJ-1234     # read-only resume: status, workstreams, pick one
+/task-tracker:finish PROJ-1234      # final summary, PRs, outcome; task done
 ```
 
 ## Optional: qmd search

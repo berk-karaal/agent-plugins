@@ -8,6 +8,7 @@ const commands = [
   ["update", "Flush this session's work into task docs"],
   ["summary", "Summarize a task, list its workstreams and prime context to resume it"],
   ["list", "List tracked tasks and their status, optionally by project or tag"],
+  ["finish", "Finish a task: final summary note with PRs and outcome, mark it done"],
 ] as const
 
 const root = new URL("./", import.meta.url)

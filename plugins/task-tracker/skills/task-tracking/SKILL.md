@@ -106,7 +106,7 @@ No status or next-action lines here; those live in workstreams. Task-level miles
 - scope or direction change (also update `task.md` + Changelog),
 - a phase completed, or a decision locked that affects the whole task,
 - a workstream started or finished (one bullet, linking the workstream file),
-- the task done.
+- the task done (`/task-tracker:finish` writes the final summary and this bullet).
 
 **workstreams/<slug>.md** — status, next action, milestone log, and the list of every note this
 workstream wrote (`## Notes`), for one line of work.
@@ -162,6 +162,7 @@ A milestone bullet ends with its link:
 - `aliases` — `[<title>]`, so Obsidian's quick switcher finds the task by title.
 - `issue` — the ticket URL when the task comes from one (Obsidian renders it as a link), else
   empty.
+- `outcome` — one line on what the task achieved, added by `/task-tracker:finish`.
 - **Reuse before inventing.** Before writing `project` or `tags`, list the values already used:
   ```bash
   awk 'FNR==1{n=0} /^---$/{n++; next} n==1 && /^(project|tags):/' "<vault>"/tasks/*/task.md | sort | uniq -c | sort -rn
