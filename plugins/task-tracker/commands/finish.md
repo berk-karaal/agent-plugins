@@ -1,7 +1,6 @@
 ---
 description: Finish a task — close workstreams, collect PRs and decisions, write a final summary note, mark it done
 argument-hint: [task-id]
-disable-model-invocation: true
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, AskUserQuestion
 ---
 
